@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>晚餐吃什麼？(沉浸式背景版)</title>
+    <style>
+        /* --- CSS 樣式區 --- */
+        
+        /* 定義預設背景圖變數，方便 JS 取用和修改 */
+        :root {
+            --default-bg: url('https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?q=80&w=1920&auto=format&fit=crop');
+            --overlay-color: rgba(0, 0, 0, 0.6); /* 背景遮罩顏色，讓文字更清楚 */
+        }
+
+        body {
+            font-family: 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            /* 初始背景設定 */
+            background-image: linear-gradient(var(--overlay-color), var(--overlay-color)), var(--default-bg);
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed; /* 讓背景固定，手機滑動時更有質感 */
+            background-color: #333;
+            
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            /* 重要：設定背景變換的過渡動畫，讓切換很平滑 */
+            transition: background-image 0.6s ease-in-out, background-color 0.6s ease-in-out;
+        }
+
+        /* 破產模式：背景變成閃爍紅光 (權重最高，會蓋掉圖片背景) */
+        body.bankruptcy-mode {
+            background-image: none !important; /* 強制移除圖片 */
+            animation: redFlash 0.5s infinite alternate;
+        }
+
+        @keyframes redFlash {
+            from { background-color: #4a0000; }
+            to { background-color: #800000; }
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.9); /* 稍微提高一點透明度，讓背景透出來 */
+            padding: 2.5rem;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            text-align: center;
+            width: 100%;
+            max-width: 420px;
+            border: 1px solid rgba(255,255,255,0.3);
+            position: relative;
+            z-index: 10;
+            backdrop-filter: blur(8px); /* 增加毛玻璃效果，質感提升 */
+        }
+
+        /* 搖晃特效 Class */
+        .shake-effect {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-4px, 0, 0); }
+            20%, 80% { transform: translate3d(8px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-15px, 0, 0); }
+            40%, 60% { transform: translate3d(15px, 0, 0); }
+        }
+
+        h1 { color: #2c3e50; font-size: 2rem; margin-bottom: 10px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        p.subtitle { color: #555; font-size: 0.95rem; margin-bottom: 25px; font-weight: 500;}
+        
+        .input-group { margin-bottom: 25px; text-align: left; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; color: #2c3e50; }
+        
+        input[type="number"] {
+            width: 100%; padding: 14px; font-size: 1.1rem;
+            border: 2px solid #eee; border-radius: 12px;
+            box-sizing: border-box; outline: none; transition: 0.3s;
+            background: rgba(255,255,255,0.9);
+        }
+        input[type="number"]:focus { border-color: #FF8C00; background: #fff;}
+
+        .result-box {
+            background-color: rgba(255,255,255,0.95);
+            height: 140px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 16px;
+            margin-bottom: 25px;
+            border: 3px dashed #FFDAB9;
+        }
+
+        #foodDisplay { font-size: 2.2rem; font-weight: 900; color: #E65100; margin: 0; text-shadow: 1px 1px 2px rgba(0,0,0,0.1); }
+        #priceDisplay { font-size: 1.1rem; color: #666; margin-top: 8px; font-weight: 500;}
+
+        button {
+            background: linear-gradient(135deg, #FF8C00, #FF5F1F);
+            color: white; border: none; padding: 16px 30px;
+            font-size: 1.3rem; border-radius: 50px; cursor: pointer;
+            width: 100%; transition: 0.2s; font-weight: bold;
+            box-shadow: 0 5px 15px rgba(255, 95, 31, 0.3);
+            text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+        button:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(255, 95, 31, 0.4); }
+        button:active { transform: translateY(1px); }
+        button:disabled { background: #bdc3c7; cursor: not-allowed; transform: none; box-shadow: none;}
+
+        /* --- 破產印章特效 --- */
+        #bankruptcyStamp {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-15deg) scale(0);
+            font-size: 5rem;
+            color: #c0392b;
+            font-weight: 900;
+            border: 8px solid #c0392b;
+            padding: 10px 40px;
+            border-radius: 20px;
+            background-color: rgba(255, 255, 255, 0.95);
+            text-transform: uppercase;
+            pointer-events: none;
+            white-space: nowrap;
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1); /* 更強烈的彈跳 */
+            z-index: 100;
+            box-shadow: 0 10px 30px rgba(192, 57, 43, 0.5);
+        }
+
+        #bankruptcyStamp.stamp-visible {
+            display: block;
+            transform: translate(-50%, -50%) rotate(-15deg) scale(1);
+            opacity: 1;
+        }
+
+        /* 手機版優化 */
+        @media (max-width: 768px) {
+             /* 在手機上稍微往上提一點，避免被鍵盤擋住太多 */
+            body { justify-content: flex-start; padding-top: 60px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="bankruptcyStamp">破產</div>
+
+    <div class="container" id="mainCard">
+        <h1>今晚吃什麼？</h1>
+        <p class="subtitle">輸入預算，背景會告訴你答案 ✨</p>
+
+        <div class="input-group">
+            <label for="wallet">你的錢包餘額 (NT$)</label>
+            <input type="number" id="wallet" placeholder="例如：200" min="0">
+        </div>
+
+        <div class="result-box">
+            <div id="foodDisplay">???</div>
+            <div id="priceDisplay">準備好迎接美食衝擊了嗎？</div>
+        </div>
+
+        <button id="decideBtn" onclick="startRoulette()">幫我決定！</button>
+    </div>
+
+    <script>
+        // --- JavaScript 邏輯區 ---
+
+        // 儲存預設背景的 URL，方便重置時使用
+        // 這裡使用 getComputedStyle 獲取 CSS 中定義的變數值，保持代碼整潔
+        const defaultBgUrl = getComputedStyle(document.documentElement).getPropertyValue('--default-bg').trim();
+        const overlayColor = getComputedStyle(document.documentElement).getPropertyValue('--overlay-color').trim();
+        
+        // 食物資料庫 (img 連結目前是低畫質 w=500，稍後會動態替換成高畫質)
+        const foodDatabase = [
+            { name: "超商乞丐時光", price: 60, img: "https://images.unsplash.com/photo-1627487068479-5ab9c3fbdf59?w=500&q=80" },
+            { name: "巷口乾麵", price: 50, img: "https://images.unsplash.com/photo-1612927601601-66c142305972?w=500&q=80" },
+            { name: "雞排飯", price: 105, img: "https://images.unsplash.com/photo-1606664526498-84c4482f1916?w=500&q=80" },
+            { name: "麥當勞套餐", price: 169, img: "https://images.unsplash.com/photo-1551782450-a2132b4ba21d?w=500&q=80" },
+            { name: "路邊攤滷味", price: 130, img: "https://images.unsplash.com/photo-1639738706024-d4590c0da353?w=500&q=80" },
+            { name: "自助餐 (夾太好)", price: 180, img: "https://images.unsplash.com/photo-1576867757603-05b134ebc379?w=500&q=80" },
+            { name: "高級牛排", price: 600, img: "https://images.unsplash.com/photo-1600891964092-43fc78d33753?w=500&q=80" },
+            { name: "連鎖壽司", price: 350, img: "https://images.unsplash.com/photo-1579584425555-c3ce17fd4351?w=500&q=80" },
+            { name: "兩碗泡麵", price: 70, img: "https://images.unsplash.com/photo-1612929633738-8fe44f7ec841?w=500&q=80" },
+            { name: "小火鍋", price: 220, img: "https://images.unsplash.com/photo-1549466303-b93352288c2e?w=500&q=80" },
+            { name: "燙青菜+滷肉飯", price: 85, img: "https://images.unsplash.com/photo-1603064755736-3265413c0168?w=500&q=80" },
+            { name: "Subway", price: 150, img: "https://images.unsplash.com/photo-1626074353765-517a681e40be?w=500&q=80" },
+            { name: "義大利麵", price: 200, img: "https://images.unsplash.com/photo-1612874742237-6526221588e3?w=500&q=80" },
+            { name: "鹹酥雞一大包", price: 250, img: "https://images.unsplash.com/photo-1566494561839-487003eb8543?w=500&q=80" }
+        ];
+
+        let intervalId = null;
+
+        // 輔助函式：設定帶有遮罩的背景圖
+        function setBackground(imageUrl) {
+            document.body.style.backgroundImage = `linear-gradient(${overlayColor}, ${overlayColor}), url('${imageUrl}')`;
+        }
+
+        function startRoulette() {
+            const walletInput = document.getElementById('wallet');
+            const display = document.getElementById('foodDisplay');
+            const priceDisplay = document.getElementById('priceDisplay');
+            const btn = document.getElementById('decideBtn');
+            const body = document.body;
+            const card = document.getElementById('mainCard');
+            const stamp = document.getElementById('bankruptcyStamp');
+            
+            const budget = parseInt(walletInput.value);
+
+            if (isNaN(budget) || walletInput.value.trim() === "") {
+                alert("請先輸入預算！");
+                walletInput.focus();
+                return;
+            }
+
+            // --- 1. 重置所有狀態 ---
+            body.classList.remove("bankruptcy-mode"); // 移除破產紅光
+            card.classList.remove("shake-effect"); // 停止搖晃
+            stamp.classList.remove("stamp-visible"); // 收起印章
+            display.style.color = "#E65100";
+            
+            // --- 關鍵：開始轉動時，將背景重置為預設餐桌圖 ---
+            // 使用 CSS transition 讓這個切換是平滑淡入淡出的
+            document.body.style.backgroundImage = `linear-gradient(${overlayColor}, ${overlayColor}), ${defaultBgUrl}`;
+
+            const affordableFoods = foodDatabase.filter(item => item.price <= budget);
+
+            btn.disabled = true;
+            btn.innerText = "尋找美食中...";
+            priceDisplay.innerText = "正在計算CP值...";
+            display.style.opacity = 0.7;
+
+            let counter = 0;
+            const totalSpins = 25;
+            let speed = 50;
+
+            function spin() {
+                const randomShow = foodDatabase[Math.floor(Math.random() * foodDatabase.length)];
+                display.innerText = randomShow.name;
+                counter++;
+
+                if (counter > totalSpins) {
+                    finalizeChoice(affordableFoods, budget);
+                    btn.disabled = false;
+                    btn.innerText = "再抽一次";
+                    display.style.opacity = 1;
+                } else {
+                    if (counter > totalSpins * 0.7) speed += 15;
+                    setTimeout(spin, speed);
+                }
+            }
+            spin();
+        }
+
+        function finalizeChoice(affordableFoods, budget) {
+            const display = document.getElementById('foodDisplay');
+            const priceDisplay = document.getElementById('priceDisplay');
+            const body = document.body;
+            const card = document.getElementById('mainCard');
+            const stamp = document.getElementById('bankruptcyStamp');
+
+            // --- 判斷是否破產 ---
+            if (affordableFoods.length === 0) {
+                // 觸發破產特效
+                display.innerText = "沒錢吃個毛";
+                display.style.color = "#c0392b";
+                priceDisplay.innerText = `餘額 $${budget} 元... 連巷口乾麵都買不起`;
+                
+                // 加上破產模式 class，這會觸發 CSS 的紅光閃爍背景，並蓋掉原本的圖片背景
+                body.classList.add("bankruptcy-mode");
+                card.classList.add("shake-effect");
+                setTimeout(() => {
+                    stamp.classList.add("stamp-visible");
+                }, 200);
+
+            } else {
+                // --- 正常中獎情況 ---
+                const finalChoice = affordableFoods[Math.floor(Math.random() * affordableFoods.length)];
+                display.innerText = finalChoice.name;
+                
+                const remaining = budget - finalChoice.price;
+                priceDisplay.innerText = remaining < 30 ? 
+                    `價格 $${finalChoice.price} (吃完快破產了，剩 $${remaining})` : 
+                    `價格 $${finalChoice.price} (還行，剩 $${remaining})`;
+
+                // --- 關鍵：切換背景為該食物的大圖 ---
+                
+                // 1. 取得高畫質圖片 URL：將原本的 w=500 替換成 w=1920 (全高清)
+                // 這樣背景看起來才不會模糊
+                const highResImgUrl = finalChoice.img.replace("w=500", "w=1920");
+                
+                // 2. 設定新背景，並保留黑色遮罩，確保文字清晰
+                // 由於 body 設定了 transition，這個切換會是平滑過渡的
+                setBackground(highResImgUrl);
+            }
+        }
+    </script>
+</body>
+</html>
